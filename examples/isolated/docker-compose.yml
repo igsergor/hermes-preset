@@ -27,6 +27,10 @@ services:
     volumes:
       # Всё состояние — в томе; хост-ФС не монтируется
       - hermes-iso-data:/opt/data
+      # «Голый набор»: пустой каталог перекрывает скиллы, вшитые в образ.
+      # Без этого пересоздание контейнера вернуло бы 54 скилла пресета.
+      - ./empty-skills:/opt/hermes/skills:ro
+      - ./empty-skills:/opt/defaults/skills:ro
       # Единственная папка на шаре. Именно подпапка, не весь MyFiles.
       - ${SHARE_DIR:-/mnt/myfiles/igser/hermes-share}:/share:rw
 

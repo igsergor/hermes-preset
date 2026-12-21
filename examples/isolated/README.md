@@ -186,6 +186,23 @@ hermes config set dashboard.basic_auth.secret "$(head -c 24 /dev/urandom | base6
 `docker.sock`, нет доступа к хосту, а правила живут на хосте. Попросить агента «дай доступ
 в LAN» — нечего исполнить.
 
+## Голый набор: без скиллов пресета
+
+В образе 54 скилла (скопированы в `/opt/hermes/skills` и `/opt/defaults/skills`), плюс пресет
+кладёт obsidian-память, волт и три крона. Для чужого человека это лишнее: он должен получить
+Hermes «из коробки» и дорабатывать под себя сам.
+
+Что сделано в этом экземпляре:
+- конфиг сведён к дефолтам Hermes + `model`/`providers`/`fallback_providers`/`dashboard`
+  (сравнение с `hermes_cli.config_defaults.DEFAULT_CONFIG` — других отличий нет);
+- `memory.provider` пуст → встроенная память (`memories/MEMORY.md`, `USER.md`), не obsidian;
+- `cron/jobs.json` → `{"jobs": []}`;
+- скиллы: `./empty-skills` (пустой каталог) смонтирован на `/opt/hermes/skills` и
+  `/opt/defaults/skills` — иначе `docker compose create --force-recreate` вернул бы их из образа.
+  Проверка: `/api/skills` → `[]`; удалённое лежит в `/opt/data/backups/pre-default-*`.
+
+В образе остался `optional-skills` (152 шт., не активны) — это штатный каталог Hermes.
+
 ## Интернет через VLESS — уже работает, настраивать нечего
 
 Хост .130 целиком завёрнут в VLESS-шлюз на уровне MikroTik (policy routing по адресу клиента),
