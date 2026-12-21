@@ -19,6 +19,10 @@ STATE="/run/hermes-iso-firewall.state"
 
 [ "$(id -u)" -eq 0 ] || { echo "нужен root: sudo $0 $*" >&2; exit 1; }
 
+# Один экземпляр за раз: таймер и ручной запуск не должны перестраивать правила одновременно
+exec 9>/run/hermes-iso-firewall.lock
+flock -w 30 9 || { echo "другой экземпляр firewall.sh держит блокировку" >&2; exit 1; }
+
 inspect() {
   docker inspect -f '{{.State.Running}}|{{.HostConfig.NetworkMode}}|{{range .NetworkSettings.Networks}}{{.IPAddress}};{{end}}|{{range .NetworkSettings.Networks}}{{.GlobalIPv6Address}};{{end}}' "$CONTAINER" 2>/dev/null || true
 }
@@ -91,6 +95,11 @@ apply() {
     for d in "${DESTS[@]}"; do
       iptables -I DOCKER-USER 1 -s "$ip" -d "$d" -m comment --comment "$TAG" -j DROP
     done
+    # Ответы на соединения, которые пришли СНАРУЖИ (например, к опубликованной веб-морде):
+    # у них source = контейнер, destination = LAN-клиент, и без этого их срежет DROP выше.
+    # Инициативные соединения контейнера в LAN — не ESTABLISHED, идут в DROP.
+    iptables -I DOCKER-USER 1 -s "$ip" -m conntrack --ctstate ESTABLISHED,RELATED \
+      -m comment --comment "$TAG" -j RETURN
     # Трафик на сам хост (bridge-адрес и LAN-адрес хоста) идёт в INPUT, не в FORWARD
     iptables -I INPUT 1 -s "$ip" -m comment --comment "$TAG" -j "$CHAIN"
     n=$((n+1))
